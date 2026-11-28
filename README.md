@@ -24,7 +24,8 @@ Interactive pages that show how cryptographic algorithms work, from the outside 
 - **Collisions and passwords** (`passwords/`): the birthday paradox, a collision search without a table (rho), one MD5 collision gives many, four ways to store a password, a rainbow table, the cost of bcrypt.
 - **Certificates and PKI** (`pki/`): inside a certificate (X.509 fields, DER bytes, fingerprint), chain of trust, validation checks,
   revocation (CRL, OCSP, stapling), certificates in TLS 1.3 and mTLS, pinning,
-  Certificate Transparency (a Merkle tree, inclusion and consistency proofs), getting a certificate by ACME.
+  Certificate Transparency (a Merkle tree, inclusion and consistency proofs), getting a certificate by ACME,
+  encoding (DER boxes and the length byte, one way only, Base64 bit by bit, PEM).
 
 ## Coming soon
 
