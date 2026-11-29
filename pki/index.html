@@ -301,19 +301,22 @@ a.inl{color:var(--focus)}
   .cv,.two,.rv,.chainwrap{grid-template-columns:1fr}
 }
 /* step 9: encoding */
+.encmap{display:flex;align-items:stretch;gap:4px;flex-wrap:wrap}
+.encflds{display:flex;gap:6px;flex-wrap:wrap}
+.encbox{display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:left;border:1px solid var(--rule);border-radius:8px;background:var(--surface);padding:8px 10px;font-size:12.5px;line-height:1.45}
+.encbox .mono{font-size:12.5px}
+.encbox small{color:var(--muted);font-size:12px}
+button.encbox:hover{border-color:var(--chg)}
+.encarr{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--muted);min-width:46px}
+.encarr b{background:var(--chg);color:#fff;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:11px}
+.encarr span{font-size:18px;line-height:1;color:var(--ink)}
+.encglue{background:var(--sunken);border-radius:8px;padding:8px 10px;font-size:14px;word-break:break-all}
 .enctree{max-height:460px;overflow:auto}
 .enctree .trow{padding-top:2px;padding-bottom:2px}
 .hexd .eb{cursor:pointer;border-radius:2px}
 .hexd .eb:hover{outline:1px solid var(--chg)}
-.hexd.asn{max-height:none}
-.lbits{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
-.lbyte{display:flex;flex-direction:column;align-items:center;gap:3px}
-.lhex{font-family:var(--mono);font-weight:700;font-size:16px}
-.lrow{display:flex}
-.lrow span{font-family:var(--mono);width:22px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid var(--rule);margin-left:-1px;background:var(--surface);font-size:13.5px}
-.lrow span.top{background:var(--chg);color:#fff;border-color:var(--chg);font-weight:700}
-.lrow span.rest{background:var(--chg-bg)}
-.lcap{font-size:12px;color:var(--muted);max-width:190px;text-align:center}
+.lbit{color:var(--chg)}
+.fdet td.mono .note{font-family:var(--sans);margin-top:2px;word-break:normal;overflow-wrap:normal}
 .b64t{border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
 .b64t th{font-family:var(--sans);font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:2px 8px 2px 0;white-space:nowrap}
 .b64t td{border:1px solid var(--rule);text-align:center;min-width:17px;padding:2px 0;background:var(--surface)}
@@ -323,9 +326,9 @@ a.inl{color:var(--focus)}
 .b64t td.ch{font-weight:700;font-size:15px;color:var(--chg)}
 .b64t td.eq{color:var(--muted)}
 .b64t tr:nth-child(2) td:nth-child(6n+2):not(:first-child){border-left:2px solid var(--chg)}
-.b64a{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;max-width:720px}
-.b64a span{font-family:var(--mono);font-weight:700;text-align:center;border:1px solid var(--rule);border-radius:4px;padding:1px 0;font-size:13.5px}
-.b64a span small{display:block;font-family:var(--sans);font-weight:500;font-size:10px;color:var(--muted)}
+.b64a{display:grid;grid-template-columns:repeat(auto-fill,minmax(25px,1fr));gap:3px;max-width:920px;margin-top:12px}
+.b64a span{font-family:var(--mono);font-weight:700;text-align:center;border:1px solid var(--rule);border-radius:4px;padding:1px 0;font-size:13px}
+.b64a span small{display:block;font-family:var(--sans);font-weight:500;font-size:9.5px;color:var(--muted)}
 .b64a span.on{background:var(--chg-bg);border-color:var(--chg)}
 </style>
 </head>
@@ -929,17 +932,16 @@ async function selfTest() {
   const kp = await SUBTLE.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const csr = await makeCSR("www.bob.example", kp), pc = parseCSR(csr), ch = csrChanged(csr);
   if (!(await csrSigOK(pc)) || pc.cn !== "www.bob.example" || await csrSigOK(parseCSR(ch)) || parseCSR(ch).cn !== "www.cob.example") fails.push("CSR");
-  // step 9 (CHECKED: Lecture 9, section Encoding; python3 and sha256sum of checks/bob.pem): lengths, Base64, the PEM file, one way only
-  if (hex(new Uint8Array(encLen(8))) !== "08" || hex(new Uint8Array(encLen(212))) !== "81d4" || hex(new Uint8Array(encLen(289))) !== "820121" || hex(new Uint8Array(encLen(896))) !== "820380" ||
-      hex(new Uint8Array(encLen(70000))) !== "83011170" || hex(new Uint8Array(encLonger(289))) !== "83000121" || hex(new Uint8Array(encLonger(212))) !== "8200d4") fails.push("DER lengths");
-  if (b64e(new Uint8Array([0x30, 0x82, 0x01])) !== "MIIB" || !b64e(CERT.bob6.der).endsWith("YA0=")) fails.push("Base64 of Bob's bytes");
+  // step 9 (CHECKED: Lecture 9, section Encoding; openssl asn1parse, python3 and sha256sum of checks/bob.pem): the length bytes, Base64, the PEM file
+  {
+    const c = CERT.bob6, lb = nd => hex(nd.u.subarray(nd.hs + 1, nd.cs));
+    if (lb(c.root) !== "820121" || lb(c.tbs) !== "81d4" || lb(c.serialN) !== "08" || hex(c.der.subarray(c.serialN.hs, c.serialN.hs + 4)) !== "02084f3a") fails.push("DER length bytes of Bob's");
+    if (c.root.ce - c.root.cs !== 289 || c.tbs.ce - c.tbs.hs !== 215 || c.sa.ce - c.sa.hs !== 7 || c.sv.ce - c.sv.hs !== 67 || encValue(c.serialN) !== "4F 3A 9C 2E 71 D0 5B 88") fails.push("Bob's boxes");
+    if (encGlued(c) !== "24F3A9C2E71D05B88Trusty CA2026110120270130bob.example2FA8B9…3C40" || encNonText(c.der) !== 132) fails.push("fields glued, bytes not text");
+  }
+  if (b64e(new Uint8Array([0x30, 0x82, 0x01])) !== "MIIB" || !b64e(CERT.bob6.der).endsWith("YA0=") || b64e(CERT.bob6.der.subarray(291)) !== "YA0=") fails.push("Base64 of Bob's bytes");
   if (hex(await sha256(new TextEncoder().encode(pemText(CERT.bob6.der, "CERTIFICATE")))) !== "1a84b3f87211e3088abd7dad7082a8dc4d9e5f4e798c07da097294f720aab476") fails.push("sha256sum bob.pem");
   for (const k of ["bob6", "covLeaf"]) if (encNodes(CERT[k].root).some(x => x.nd.cons && x.nd.kids.reduce((a, y) => a + y.ce - y.hs, 0) !== x.nd.ce - x.nd.cs)) fails.push("boxes add up " + k);
-  {
-    const c = CERT.bob6, o = encRewrite(c, "outer"), tb = encRewrite(c, "tbs"), po = parseCert(o, "o"), pt = parseCert(tb, "t");
-    if (hex(o.subarray(0, 5)) !== "3083000121" || hex(tb.subarray(0, 8)) !== "30820122308200d4" || po.serial !== c.serial || pt.serial !== c.serial || !eqBytes(encRewrite(c, "der"), c.der)) fails.push("lengths written longer");
-    if (!(await verifySig(TRUSTY6_SPKI, po.sigAlg, po.tbsBytes, po.sig)) || await verifySig(TRUSTY6_SPKI, pt.sigAlg, pt.tbsBytes, pt.sig)) fails.push("one way only: signatures");
-  }
   return fails;
 }
 // CORE-END
@@ -1553,97 +1555,59 @@ const L = () => T[lang];
 const plN = (n, a, b, c) => n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
 T.en.stepOf = n => "Step " + n + " of 9 · PKI";
 T.pl.stepOf = n => "Krok " + n + " z 9 · PKI";
-T.en.steps.push(["Encoding: DER, Base64, PEM", "boxes, the length byte, one way only, 3 bytes to 4 characters"]);
-T.pl.steps.push(["Kodowanie: DER, Base64, PEM", "pudełka, bajt długości, jeden zapis, 3 bajty na 4 znaki"]);
-T.en.explain.push(["From the fields to bob.pem", "A certificate is saved in three layers: DER writes the fields as bytes (type, length, value), Base64 writes the bytes as text, and PEM adds a BEGIN and an END line. Each part below opens one layer of Bob's certificate from Lecture 9 (the file bob.pem of Task 4)."]);
-T.pl.explain.push(["Od pól do bob.pem", "Certyfikat zapisuje się w trzech warstwach: DER zapisuje pola jako bajty (typ, długość, wartość), Base64 zapisuje bajty jako tekst, a PEM dodaje linię BEGIN i END. Każda część niżej otwiera jedną warstwę certyfikatu Boba z wykładu 9 (plik bob.pem z zadania 4)."]);
+T.en.steps.push(["Encoding: DER, Base64, PEM", "fields to bytes, DER bytes, Base64, PEM"]);
+T.pl.steps.push(["Kodowanie: DER, Base64, PEM", "pola na bajty, bajty DER, Base64, PEM"]);
+T.en.explain.push(["From the fields to bob.pem", "A certificate is saved in three steps: DER writes the fields as bytes, Base64 writes the bytes as text, PEM adds a label. Here they are on Bob's certificate, the file bob.pem of Lecture 9."]);
+T.pl.explain.push(["Od pól do bob.pem", "Certyfikat zapisuje się w trzech krokach: DER zapisuje pola jako bajty, Base64 zapisuje bajty jako tekst, PEM dodaje etykietę. Tu na certyfikacie Boba, pliku bob.pem z wykładu 9."]);
 T.en.e = {
-  parts: ["1 · Boxes", "2 · The length", "3 · One way only", "4 · Base64", "5 · PEM"],
-  type: "type", len: "length", val: "value", where: "bytes", cons: "a box with more boxes inside",
-  items: n => n + (n === 1 ? " box inside" : " boxes inside"),
-  sum: (p, s, ok) => "The boxes inside, with their headers: " + p + " = " + s + (ok ? " bytes: exactly the length of this box ✓" : ""),
-  lenGo: "How is this length written? →",
-  p1T: "Bob's certificate as boxes inside boxes",
-  p1Note: "Click a box on the left, or any byte below. Every box starts with its type and its length, so a program knows what it is and where it ends. The deeper rows are the boxes inside.",
-  p1Hex: n => "All " + n + " bytes: dark orange is the type and length of the box you picked, light orange its value",
-  p1Asn: "The plan these boxes follow: ASN.1 (RFC 5280, shortened)",
-  p1AsnNote: "ASN.1 says which fields a certificate has and in what order, like a struct in C. DER says how to write them as bytes. The line of the field you picked is marked.",
-  capShort: "0: short form, the rest is the length", capLong: k => "1: long form, " + k + " length byte" + (k === 1 ? "" : "s") + " follow", capLen: "the length",
-  p2T: "The length byte", p2In: "length in bytes",
-  p2Note: "Type a length, or pick one from Bob's certificate. The first bit of the first length byte decides how to read it.",
-  ex2: ["8: the serial number", "100", "212: tbsCertificate", "289: Bob's certificate", "896: Coventry's certificate", "70 000"],
-  p2Short: n => "The first bit is 0, so this byte is the length itself: " + n + ". Up to 127, one byte is enough.",
-  p2Long: (k, b, n) => "The first bit is 1, so the other 7 bits say how many bytes hold the length: " + k + ". Those bytes, " + b + ", are the length: " + n + ".",
-  p2Not: (x, b) => "Also readable, but not DER: " + x + ". DER allows only the shortest form, " + b + ", so every program writes the same bytes (part 3).",
-  p2RuleT: "The rule in three lines",
-  p2Rule: ["A length up to 127: one byte, the first bit is 0.", "A longer length: the first byte is 80 + how many bytes follow (81, 82, 83 …), then the length in those bytes.",
-    "Almost every certificate has a few hundred to a few thousand bytes, so it starts with 30 82: a SEQUENCE whose length is in the next 2 bytes. That is why its PEM starts with MII."],
-  p3T: "One way only: what if a program writes a length its own way?",
-  p3Note: "The fields stay the same; only one length is written one byte longer than it must be. Pick which one and watch the fingerprint and the CA's signature.",
-  p3Modes: ["As the CA wrote it (DER)", "A longer length of the whole certificate", "A longer length of tbsCertificate"],
-  p3First: "the first bytes", p3Len: "size", p3Fields: "the fields read back", p3Same: "the same fields: serial, issuer, dates, subject, key", p3Fp: "fingerprint", p3Sig: "the CA's signature",
-  p3Why: ["This is DER: the only way to write these fields. Whoever writes Bob's certificate gets these 293 bytes and this fingerprint.",
-    "Only the header of the outer box changed: 82 01 21 became 83 00 01 21. The fields are the same and the signature still fits, because it covers only tbsCertificate. But the bytes are different, so the fingerprint is new. A strict program refuses this file: it is not DER.",
-    "Now the header of tbsCertificate changed: 81 D4 became 82 00 D4 (and the outer length grew by one). The fields are still the same, but the CA signed the old bytes, so the signature check fails. That is why a certificate must have exactly one way to be written."],
-  p4T: "Base64: 3 bytes become 4 characters", p4In: "bytes (hex)",
-  p4Note: "Type up to 12 bytes in hex, or pick an example. Every 3 bytes are 24 bits; Base64 cuts them into four groups of 6 bits. A 6-bit number is 0 to 63, and each number is one character of the table below.",
-  p4Ex: ["30 82 01: the start of Bob's", "the last 2 bytes of Bob's", "one byte", "00 0A FF: bytes that are not text", "the first 12 bytes of Bob's"],
-  p4Rows: ["bytes", "bits", "6-bit value", "character"],
-  p4Pad: (n, c, p) => n + " byte" + (n === 1 ? "" : "s") + " → " + c + " characters. " + (p ? "The last group of 3 is short by " + (p === 1 ? "1 byte" : "2 bytes") + ": the missing bits are filled with 0 (grey) and the end gets " + "=".repeat(p) + ", so the text is always a multiple of 4." : "A multiple of 3 bytes: no = at the end."),
-  p4Tab: "The 64 characters of Base64 (the ones used above are marked)",
-  p4Bad: "Type whole bytes in hex (pairs of digits, up to 12 bytes), for example 30 82 01.",
-  p4Not: "<b>Base64 is not encryption.</b> There is no key: anybody turns the text back into the same bytes. It only makes any bytes safe to put into an e-mail, a config file or a web form.",
-  p5T: "PEM: Base64 with a label", p5Modes: ["Bob's certificate", "Bob's public key"],
-  p5Note: "The word after BEGIN (dark orange) says what is inside. The lines between are the DER bytes in Base64, 64 characters per line.",
-  p5Label: l => "label: <b>" + l + "</b>", p5Lines: (n, l) => n + " Base64 characters in " + l + " lines", p5Der: n => "under the text: " + n + " DER bytes",
-  p5Key: n => "The public key file holds the field subjectPublicKeyInfo of the certificate, alone: the same " + n + " bytes as that box in part 1.",
-  p5FpT: "The fingerprint is SHA-256 of the DER bytes, not of the file",
-  p5FpDer: "SHA-256 of the DER bytes: the fingerprint", p5FpTxt: "SHA-256 of the text of bob.pem (what sha256sum bob.pem prints)",
-  p5FpNote: "The text also has the BEGIN and END lines and the new lines, so its hash is different. The same certificate saved as PEM or as DER has one fingerprint.",
+  parts: ["1 · Fields → bytes", "2 · DER bytes", "3 · Base64", "4 · PEM"],
+  p1T: "From the fields to bob.pem: three steps", p1Cap: ["the fields we know", n => n + " bytes", n => n + " characters"],
+  p1Q1: "Step 1: the fields must become bytes",
+  kinds: [n => "a number, " + n + (n === 1 ? " byte" : " bytes"), () => "text", () => "two dates", n => n + " bytes"],
+  p1Glue: "Write them one after another:",
+  p1Q: (v, v2, dt) => "Read it back: is the version " + v + " or " + v2 + "? Where does the name end? Is " + dt + " a date?",
+  p1Go: "See how DER does it →",
+  B: n => n + (n === 1 ? " byte" : " bytes"), type: "type", len: "length", val: "value", where: "bytes", cons: "SEQUENCE and SET hold other elements",
+  items: n => n + (n === 1 ? " element inside" : " elements inside"),
+  long: k => "1: long form, the length is in the next " + k + (k === 1 ? " byte" : " bytes"),
+  sum: (p, s) => "The elements inside: " + p + " = " + s,
+  p2T: "DER: type, length, value", p2Note: "Click an element on the left or any byte below.",
+  p2Hex: n => "Bob's " + n + " bytes: dark orange the type and length, light orange the value",
+  p3T: "Base64: 3 bytes become 4 characters",
+  p3Note: (x, n) => "Bytes are not text: " + x + " of Bob's " + n + " bytes are not printable characters. Click a group of 3.",
+  p3Rows: ["bytes", "bits", "6-bit number", "character"],
+  p3Pad: n => "the last group has only " + n + (n === 1 ? " byte" : " bytes") + ": the missing bits are 0 (grey), and = marks each missing character",
+  p3Not: "<b>Base64 is not encryption:</b> no key, anybody turns it back into bytes.",
+  p4T: "PEM: Base64 with a label",
+  p4Note: "The word after BEGIN says what is inside; between the lines: the DER bytes in Base64, 64 per line.",
+  p4FpT: "The fingerprint is SHA-256 of the DER bytes, not of the file",
+  p4FpDer: "SHA-256 of the DER bytes", p4FpTxt: "sha256sum bob.pem",
+  p4FpNote: "sha256sum hashes the text of the file, with the BEGIN and END lines and the new lines: a different number, not the fingerprint.",
 };
 T.pl.e = {
-  parts: ["1 · Pudełka", "2 · Długość", "3 · Jeden zapis", "4 · Base64", "5 · PEM"],
-  type: "typ", len: "długość", val: "wartość", where: "bajty", cons: "pudełko z innymi pudełkami w środku",
-  items: n => n + plN(n, " pudełko", " pudełka", " pudełek") + " w środku",
-  sum: (p, s, ok) => "Pudełka w środku, razem z nagłówkami: " + p + " = " + s + (ok ? " bajtów: dokładnie długość tego pudełka ✓" : ""),
-  lenGo: "Jak zapisana jest ta długość? →",
-  p1T: "Certyfikat Boba jako pudełka w pudełkach",
-  p1Note: "Kliknij pudełko po lewej albo dowolny bajt niżej. Każde pudełko zaczyna się od typu i długości, więc program wie, co to jest i gdzie się kończy. Głębsze wiersze to pudełka w środku.",
-  p1Hex: n => "Wszystkie " + n + " bajty: ciemnopomarańczowe to typ i długość wybranego pudełka, jasnopomarańczowe jego wartość",
-  p1Asn: "Plan, według którego ułożone są pudełka: ASN.1 (RFC 5280, skrócone)",
-  p1AsnNote: "ASN.1 mówi, jakie pola ma certyfikat i w jakiej kolejności, jak struct w C. DER mówi, jak zapisać je jako bajty. Wiersz wybranego pola jest zaznaczony.",
-  capShort: "0: krótka forma, reszta to długość", capLong: k => "1: długa forma, dalej " + k + (k === 1 ? " bajt" : " bajty") + " długości", capLen: "długość",
-  p2T: "Bajt długości", p2In: "długość w bajtach",
-  p2Note: "Wpisz długość albo wybierz jedną z certyfikatu Boba. Pierwszy bit pierwszego bajtu długości mówi, jak go czytać.",
-  ex2: ["8: numer seryjny", "100", "212: tbsCertificate", "289: certyfikat Boba", "896: certyfikat Coventry", "70 000"],
-  p2Short: n => "Pierwszy bit to 0, więc ten bajt to sama długość: " + n + ". Do 127 wystarczy jeden bajt.",
-  p2Long: (k, b, n) => "Pierwszy bit to 1, więc pozostałe 7 bitów mówi, w ilu bajtach jest długość: " + k + ". Te bajty, " + b + ", to długość: " + n + ".",
-  p2Not: (x, b) => "Też dałoby się to odczytać, ale to nie DER: " + x + ". DER pozwala tylko na najkrótszy zapis, " + b + ", więc każdy program zapisze te same bajty (część 3).",
-  p2RuleT: "Reguła w trzech zdaniach",
-  p2Rule: ["Długość do 127: jeden bajt, pierwszy bit to 0.", "Dłuższa długość: pierwszy bajt to 80 + liczba bajtów, które idą dalej (81, 82, 83 …), a potem długość w tych bajtach.",
-    "Prawie każdy certyfikat ma od kilkuset do kilku tysięcy bajtów, więc zaczyna się od 30 82: SEQUENCE, której długość jest w 2 następnych bajtach. Dlatego jego PEM zaczyna się od MII."],
-  p3T: "Jeden zapis: co, jeśli program zapisze długość po swojemu?",
-  p3Note: "Pola się nie zmieniają; tylko jedna długość jest zapisana o bajt dłużej, niż trzeba. Wybierz którą i patrz na odcisk i podpis CA.",
-  p3Modes: ["Tak, jak zapisała CA (DER)", "Dłuższa długość całego certyfikatu", "Dłuższa długość tbsCertificate"],
-  p3First: "pierwsze bajty", p3Len: "rozmiar", p3Fields: "odczytane pola", p3Same: "te same pola: numer, wystawca, daty, podmiot, klucz", p3Fp: "odcisk", p3Sig: "podpis CA",
-  p3Why: ["To jest DER: jedyny zapis tych pól. Każdy, kto zapisze certyfikat Boba, dostanie te 293 bajty i ten odcisk.",
-    "Zmienił się tylko nagłówek zewnętrznego pudełka: 83 00 01 21 zamiast 82 01 21. Pola są te same i podpis nadal pasuje, bo obejmuje tylko tbsCertificate. Ale bajty są inne, więc odcisk jest nowy. Ścisły program odrzuci taki plik: to nie jest DER.",
-    "Teraz zmienił się nagłówek tbsCertificate: 82 00 D4 zamiast 81 D4 (a zewnętrzna długość urosła o jeden). Pola są nadal te same, ale CA podpisała stare bajty, więc sprawdzenie podpisu się nie udaje. Dlatego certyfikat musi mieć dokładnie jeden zapis."],
-  p4T: "Base64: 3 bajty to 4 znaki", p4In: "bajty (hex)",
-  p4Note: "Wpisz do 12 bajtów w hex albo wybierz przykład. Każde 3 bajty to 24 bity; Base64 tnie je na cztery grupy po 6 bitów. Liczba 6-bitowa to 0 do 63, a każdej liczbie odpowiada jeden znak z tabeli niżej.",
-  p4Ex: ["30 82 01: początek certyfikatu Boba", "ostatnie 2 bajty certyfikatu Boba", "jeden bajt", "00 0A FF: bajty, które nie są tekstem", "pierwsze 12 bajtów certyfikatu Boba"],
-  p4Rows: ["bajty", "bity", "liczba 6-bitowa", "znak"],
-  p4Pad: (n, c, p) => n + plN(n, " bajt", " bajty", " bajtów") + " → " + c + plN(c, " znak", " znaki", " znaków") + ". " + (p ? "W ostatniej trójce brakuje " + (p === 1 ? "1 bajtu" : "2 bajtów") + ": brakujące bity to zera (szare), a na końcu " + "=".repeat(p) + ", więc tekst ma zawsze wielokrotność 4 znaków." : "Wielokrotność 3 bajtów: bez = na końcu."),
-  p4Tab: "64 znaki Base64 (użyte wyżej są zaznaczone)",
-  p4Bad: "Wpisz całe bajty w hex (pary cyfr, do 12 bajtów), np. 30 82 01.",
-  p4Not: "<b>Base64 to nie szyfrowanie.</b> Nie ma klucza: każdy zamieni tekst z powrotem na te same bajty. Base64 tylko pozwala bezpiecznie włożyć dowolne bajty do maila, pliku konfiguracyjnego albo formularza.",
-  p5T: "PEM: Base64 z etykietą", p5Modes: ["Certyfikat Boba", "Klucz publiczny Boba"],
-  p5Note: "Słowo po BEGIN (ciemnopomarańczowe) mówi, co jest w środku. Linie pomiędzy to bajty DER w Base64, po 64 znaki w linii.",
-  p5Label: l => "etykieta: <b>" + l + "</b>", p5Lines: (n, l) => n + plN(n, " znak", " znaki", " znaków") + " Base64 w " + l + plN(l, " linii", " liniach", " liniach"), p5Der: n => "pod tekstem: " + n + plN(n, " bajt", " bajty", " bajtów") + " DER",
-  p5Key: n => "Plik klucza publicznego to samo pole subjectPublicKeyInfo z certyfikatu: te same " + n + plN(n, " bajt", " bajty", " bajtów") + " co to pudełko w części 1.",
-  p5FpT: "Odcisk to SHA-256 bajtów DER, nie pliku",
-  p5FpDer: "SHA-256 bajtów DER: odcisk", p5FpTxt: "SHA-256 tekstu bob.pem (to, co wypisze sha256sum bob.pem)",
-  p5FpNote: "Tekst ma jeszcze linie BEGIN i END i znaki nowej linii, więc jego skrót jest inny. Ten sam certyfikat zapisany jako PEM i jako DER ma jeden odcisk.",
+  parts: ["1 · Pola → bajty", "2 · Bajty DER", "3 · Base64", "4 · PEM"],
+  p1T: "Od pól do bob.pem: trzy kroki", p1Cap: ["znane nam pola", n => n + plN(n, " bajt", " bajty", " bajtów"), n => n + plN(n, " znak", " znaki", " znaków")],
+  p1Q1: "Krok 1: pola muszą stać się bajtami",
+  kinds: [n => "liczba, " + n + plN(n, " bajt", " bajty", " bajtów"), () => "tekst", () => "dwie daty", n => n + plN(n, " bajt", " bajty", " bajtów")],
+  p1Glue: "Zapiszmy je jedno po drugim:",
+  p1Q: (v, v2, dt) => "Odczytaj z powrotem: wersja to " + v + " czy " + v2 + "? Gdzie kończy się nazwa? Czy " + dt + " to data?",
+  p1Go: "Zobacz, jak robi to DER →",
+  B: n => n + plN(n, " bajt", " bajty", " bajtów"), type: "typ", len: "długość", val: "wartość", where: "bajty", cons: "SEQUENCE i SET zawierają inne elementy",
+  items: n => n + plN(n, " element", " elementy", " elementów") + " w środku",
+  long: k => "1: długa forma, długość jest w " + (k === 1 ? "następnym bajcie" : k + " następnych bajtach"),
+  sum: (p, s) => "Elementy w środku: " + p + " = " + s,
+  p2T: "DER: typ, długość, wartość", p2Note: "Kliknij element po lewej albo dowolny bajt niżej.",
+  p2Hex: n => n + plN(n, " bajt", " bajty", " bajtów") + " Boba: ciemnopomarańczowe typ i długość, jasnopomarańczowe wartość",
+  p3T: "Base64: 3 bajty to 4 znaki",
+  p3Note: (x, n) => "Bajty to nie tekst: " + x + " z " + n + plN(n, " bajtu", " bajtów", " bajtów") + " Boba to nie są drukowalne znaki. Kliknij trójkę bajtów.",
+  p3Rows: ["bajty", "bity", "liczba 6-bitowa", "znak"],
+  p3Pad: n => "ostatnia grupa ma tylko " + n + plN(n, " bajt", " bajty", " bajtów") + ": brakujące bity to zera (szare), a = oznacza każdy brakujący znak",
+  p3Not: "<b>Base64 to nie szyfrowanie:</b> nie ma klucza, każdy zamieni tekst z powrotem na bajty.",
+  p4T: "PEM: Base64 z etykietą",
+  p4Note: "Słowo po BEGIN mówi, co jest w środku; między liniami: bajty DER w Base64, po 64 znaki w linii.",
+  p4FpT: "Odcisk to SHA-256 bajtów DER, nie pliku",
+  p4FpDer: "SHA-256 bajtów DER", p4FpTxt: "sha256sum bob.pem",
+  p4FpNote: "sha256sum liczy skrót tekstu pliku, razem z liniami BEGIN i END i znakami nowej linii: inna liczba, to nie jest odcisk.",
 };
 const NSTEPS = 10;                   // internal levels 0..9 (9: Encoding, added after the others so that the old links #2 to #8 stay)
 // HIDDEN FOR NOW: level 0, the "Black box" story (render0, update0, storyBarHTML and its texts stay in the file).
@@ -1692,7 +1656,7 @@ const app = {
   pin: "key", pin7: -1, pinAll: false,
   ct: { mode: 1, n: 8, k: 3, m: 6, alter: false, tamper: false },
   acme: { k: 1, who: "bob", csr: "bob", run4: false, run5: false, keys: null, token: null, malToken: null },
-  enc: { k: 1, sel: 0, len: 289, mode: "der", hex: "30 82 01", pem: "cert" },
+  enc: { k: 1, sel: -1, grp: 0 },
 };
 
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -2549,12 +2513,8 @@ function acmeAction(d) {
   render();
 }
 
-/* ---------- step 9: encoding (Lecture 9, section Encoding): DER boxes, the length byte, one way only, Base64, PEM ---------- */
-const ENC_N = 5;
-// the DER length of n: below 128 one byte; above, 0x80 + the number of length bytes, then the length without leading zeros
-function encLen(n) { if (n < 128) return [n]; const b = []; while (n > 0) { b.unshift(n & 255); n = Math.floor(n / 256); } return [0x80 | b.length].concat(b); }
-// the same length written one byte longer than it must be: readable, but not DER
-function encLonger(n) { const m = encLen(n); return m.length === 1 ? [0x81, n] : [m[0] + 1, 0].concat(m.slice(1)); }
+/* ---------- step 9: encoding (Lecture 9, section Encoding): fields to bytes, DER bytes, Base64, PEM ---------- */
+const ENC_N = 4;
 const TAGS = { 0x01: "BOOLEAN", 0x02: "INTEGER", 0x03: "BIT STRING", 0x04: "OCTET STRING", 0x05: "NULL", 0x06: "OBJECT IDENTIFIER", 0x0C: "UTF8String",
   0x13: "PrintableString", 0x16: "IA5String", 0x17: "UTCTime", 0x18: "GeneralizedTime", 0x30: "SEQUENCE", 0x31: "SET" };
 const tagName = tg => TAGS[tg] || ((tg & 0xC0) === 0x80 ? "[" + (tg & 0x1f) + "]" : "0x" + hexU(new Uint8Array([tg])));
@@ -2574,13 +2534,6 @@ function encValue(nd) {
   if (nd.tag === 0x03) return (v.length - 1) + " B";
   return "";
 }
-// Bob's certificate with one length written longer than it must be: "outer" (the whole certificate) or "tbs" (tbsCertificate)
-function encRewrite(c, which) {
-  if (which === "der") return c.der;
-  const tbs = which === "tbs" ? cat(new Uint8Array([0x30].concat(encLonger(c.tbs.ce - c.tbs.cs))), val(c.tbs)) : whole(c.tbs);
-  const body = cat(tbs, c.der.subarray(c.tbs.ce, c.root.ce));
-  return cat(new Uint8Array([0x30].concat(which === "outer" ? encLonger(body.length) : encLen(body.length))), body);
-}
 // the text of a PEM file, as openssl writes it: 64 characters per line, every line ends with a new line
 function pemText(der, label) {
   const b = b64e(der); let s = "-----BEGIN " + label + "-----\n";
@@ -2588,138 +2541,106 @@ function pemText(der, label) {
   return s + "-----END " + label + "-----\n";
 }
 const B64A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const ASN1 = [["Certificate ::= SEQUENCE {", "Certificate"], ["  tbsCertificate       TBSCertificate,", "tbsCertificate"],
-  ["  signatureAlgorithm   AlgorithmIdentifier,", "signatureAlgorithm"], ["  signatureValue       BIT STRING }", "signatureValue"], ["", ""],
-  ["TBSCertificate ::= SEQUENCE {", "tbsCertificate"], ["  version         [0] EXPLICIT Version DEFAULT v1,", "version"],
-  ["  serialNumber         CertificateSerialNumber,", "serialNumber"], ["  signature            AlgorithmIdentifier,", "signature"],
-  ["  issuer               Name,", "issuer"], ["  validity             Validity,", "validity"], ["  subject              Name,", "subject"],
-  ["  subjectPublicKeyInfo SubjectPublicKeyInfo,", "subjectPublicKeyInfo"], ["  extensions      [3] EXPLICIT Extensions OPTIONAL }", "extensions"]];
 const encCert = () => CERT.bob6;
-// the length bytes as boxes of 8 bits; the top bit of the first byte is marked
-function lenBitsHTML(bytes) {
-  const t = L();
-  return '<div class="lbits">' + bytes.map((b, i) => '<div class="lbyte"><div class="lhex">' + hexU(new Uint8Array([b])) + '</div><div class="lrow">' +
-    b.toString(2).padStart(8, "0").split("").map((x, j) => '<span class="' + (i === 0 && j === 0 ? "top" : i === 0 ? "rest" : "") + '">' + x + "</span>").join("") + "</div>" +
-    '<div class="lcap">' + (i === 0 ? (bytes.length === 1 ? t.e.capShort : t.e.capLong(b & 0x7f)) : t.e.capLen) + "</div></div>").join("") + "</div>";
+// the fields of the slide "Step 1": name, value, how many bytes; glued = written one after another with nothing between
+function encFields(c) {
+  const d = x => new Date(x).toISOString().slice(0, 10), k = hexU(c.pubKey), ver = val(c.version.kids[0]), sn = derInt(c.serialN);
+  return [["version", String(ver[0]), 0, ver.length], ["serialNumber", c.serial, 0, sn.length], ["issuer", cnOf(c.issuer), 1], ["validity", d(c.nb) + "\n" + d(c.na), 2],
+    ["subject", cnOf(c.subject), 1], ["public key", k.slice(0, 6) + "…" + k.slice(-4), 3, c.pubKey.length]];
 }
+const encGlued = c => encFields(c).map(f => f[1].replace(/[-\n]/g, "")).join("");
+// bytes that are not a character you can type (outside 0x20..0x7E)
+const encNonText = u => u.filter(b => b < 0x20 || b > 0x7e).length;
+// the index of the serial number: the element the step opens with (the example of the slide "DER: type, length, value")
+const encSel = c => { const NS = encNodes(c.root), s = app.enc.sel; return s >= 0 && s < NS.length ? s : NS.findIndex(x => x.nd === c.serialN); };
 function render9() {
-  const t = L(), k = app.enc.k, c = encCert();
+  const t = L(), k = app.enc.k, c = encCert(), d = c.der, b = b64e(d);
   let h = '<div class="card"><div class="tabs">' + t.e.parts.map((p, i) => '<button data-action="enc" data-k="part" data-v="' + (i + 1) + '" aria-pressed="' + (k === i + 1) + '">' + p + "</button>").join("") + "</div></div>";
   if (k === 1) {
-    const NS = encNodes(c.root), s = Math.max(0, Math.min(NS.length - 1, app.enc.sel)), S = NS[s], nd = S.nd;
+    const F = encFields(c), g = encGlued(c);
+    const box = (inner, cap, go, f) => (go ? '<button class="encbox" data-action="enc" data-k="part" data-v="' + go + '">' : '<div class="encbox">') +
+      '<div class="' + (f || "mono") + '">' + inner + "</div><small>" + cap + "</small>" + (go ? "</button>" : "</div>");
+    const arr = (n, s) => '<div class="encarr"><b>' + n + "</b><span>→</span>" + s + "</div>";
+    h += '<div class="card"><h3>' + t.e.p1T + '</h3><div class="encmap">' +
+      box('<b>' + esc(c.cn) + "</b><br>version, serial,<br>issuer, validity,<br>subject, public key,<br>signature", t.e.p1Cap[0], 0, "sans") + arr(1, "DER") +
+      box([0, 4, 8, 12].map(i => hexU(d.subarray(i, i + 4), " ")).join("<br>") + "<br>…", t.e.p1Cap[1](d.length), 2) + arr(2, "Base64") +
+      box([0, 12, 24, 36].map(i => b.slice(i, i + 12)).join("<br>") + "<br>…", t.e.p1Cap[2](b.length), 3) + arr(3, "PEM") +
+      box("<b>-----BEGIN CERT…</b><br>" + b.slice(0, 12) + "…<br>" + b.slice(64, 76) + "…<br>…<br><b>-----END CERT…</b>", "bob.pem", 4) + "</div></div>";
+    h += '<div class="card"><h3>' + t.e.p1Q1 + '</h3><div class="encflds">' + F.map(f => '<div class="encbox"><b>' + f[0] + '</b><div class="mono">' + esc(f[1]).replace("\n", "<br>") + "</div><small>" +
+      t.e.kinds[f[2]](f[3]) + "</small></div>").join("") + '</div><p class="note" style="margin:10px 0 4px">' + t.e.p1Glue + '</p><div class="encglue mono">' + esc(g) + "</div>" +
+      '<p style="margin:10px 0 0">' + t.e.p1Q(F[0][1], g.slice(0, 2), F[3][1].slice(0, 10).replace(/-/g, "")) + "</p>" +
+      '<div class="btns"><button data-action="enc" data-k="part" data-v="2">' + t.e.p1Go + "</button></div></div>";
+  } else if (k === 2) {
+    const NS = encNodes(c.root), s = encSel(c), nd = NS[s].nd;
     const rows = NS.map((x, i) => {
       const nm = encName(c, x.nd), v = encValue(x.nd);
       return '<button class="trow' + (i === s ? " sel" : "") + '" data-action="enc" data-k="sel" data-v="' + i + '" style="padding-left:' + (8 + 16 * x.d) + 'px"><span class="tl">' + esc(nm || tagName(x.nd.tag)) +
         '</span><span class="tv">' + hexU(new Uint8Array([x.nd.tag])) + " · " + (x.nd.ce - x.nd.cs) + " B" + (v ? " · " + esc(v) : "") + "</span></button>";
     }).join("");
-    const lenB = Array.from(nd.u.subarray(nd.hs + 1, nd.cs)), len = nd.ce - nd.cs;
+    const lenB = nd.u.subarray(nd.hs + 1, nd.cs), len = nd.ce - nd.cs, by = u => hexU(u, " ");
+    const lb = lenB.length > 1 ? '<div class="note">' + by(lenB.subarray(0, 1)) + ' = <b class="lbit">1</b>|' + lenB[0].toString(2).padStart(8, "0").slice(1) + " → " + t.e.long(lenB[0] & 0x7f) + "</div>" : "";
     let det = '<div class="fdet"><h4>' + esc(encName(c, nd) || tagName(nd.tag)) + '</h4><table>' +
-      "<tr><td>" + t.e.type + '</td><td class="mono">' + hexU(new Uint8Array([nd.tag])) + " → " + esc(tagName(nd.tag)) + (nd.cons ? " · " + t.e.cons : "") + "</td></tr>" +
-      "<tr><td>" + t.e.len + '</td><td class="mono">' + hexU(new Uint8Array(lenB), " ") + " → " + len + " " + t.bytesW + "</td></tr>" +
-      "<tr><td>" + t.e.val + '</td><td class="mono">' + (nd.cons ? t.e.items(nd.kids.length) : esc(encValue(nd) || hexU(val(nd).subarray(0, 16), " ") + (len > 16 ? " …" : ""))) + "</td></tr>" +
-      "<tr><td>" + t.e.where + '</td><td class="mono">' + nd.hs + " … " + (nd.ce - 1) + " (" + (nd.ce - nd.hs) + " " + t.bytesW + ")</td></tr></table>";
-    if (nd.cons) {
-      const parts = nd.kids.map(x => x.ce - x.hs), sum = parts.reduce((a, b) => a + b, 0);
-      det += '<div class="why">' + t.e.sum(parts.join(" + "), sum, sum === len) + "</div>";
-    }
-    det += '<div class="btns"><button data-action="enc" data-k="lenof" data-v="' + len + '">' + t.e.lenGo + "</button></div></div>";
+      "<tr><td>" + t.e.type + '</td><td class="mono">' + by(nd.u.subarray(nd.hs, nd.hs + 1)) + " → " + esc(tagName(nd.tag)) + (nd.cons ? '<div class="note">' + t.e.cons + "</div>" : "") + "</td></tr>" +
+      "<tr><td>" + t.e.len + '</td><td class="mono">' + by(lenB) + " → " + t.e.B(len) + lb + "</td></tr>" +
+      "<tr><td>" + t.e.val + '</td><td class="mono">' + (nd.cons ? t.e.items(nd.kids.length) : esc(encValue(nd) || by(val(nd).subarray(0, 16)) + (len > 16 ? " …" : ""))) + "</td></tr>" +
+      "<tr><td>" + t.e.where + '</td><td class="mono">' + nd.hs + " … " + (nd.ce - 1) + " (" + t.e.B(nd.ce - nd.hs) + ")</td></tr></table>";
+    if (nd.cons) { const parts = nd.kids.map(x => x.ce - x.hs), sum = parts.reduce((a, x) => a + x, 0); det += '<div class="why">' + t.e.sum(parts.join(" + "), sum) + (sum === len ? " ✓" : "") + "</div>"; }
+    det += "</div>";
     let hx = "";
-    for (let r = 0; r < c.der.length; r += 16) {
+    for (let r = 0; r < d.length; r += 16) {
       hx += '<span class="off">' + r.toString(16).padStart(4, "0") + "  </span>";
-      for (let i = r; i < Math.min(r + 16, c.der.length); i++) {
-        const cls = i >= nd.hs && i < nd.cs ? "hh" : i >= nd.cs && i < nd.ce ? "h" : "";
-        hx += '<span class="eb' + (cls ? " " + cls : "") + '" data-action="enc" data-k="byte" data-v="' + i + '">' + hexU(c.der.subarray(i, i + 1)) + "</span> ";
+      for (let i = r; i < Math.min(r + 16, d.length); i++) {
+        const cl = j => j >= nd.hs && j < nd.cs ? "hh" : j >= nd.cs && j < nd.ce ? "h" : "", cls = cl(i);
+        // the space after a byte is marked too when the next byte on the line has the same mark: one band, easier to see
+        hx += '<span class="eb' + (cls ? " " + cls : "") + '" data-action="enc" data-k="byte" data-v="' + i + '">' + hexU(d.subarray(i, i + 1)) + "</span>" +
+          (cls && (i + 1) % 16 && cl(i + 1) === cls ? '<span class="' + cls + '"> </span>' : " ");
       }
       hx += "\n";
     }
-    let named = S, nm = null;
-    while (named && !(nm = encName(c, named.nd))) named = NS.find(x => x.nd === named.par);
-    h += '<div class="card"><h3>' + t.e.p1T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p1Note + '</p><div class="cv"><div class="tree enctree">' + rows + "</div>" +
+    h += '<div class="card"><h3>' + t.e.p2T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p2Note + '</p><div class="cv"><div class="tree enctree">' + rows + "</div>" +
       '<div class="card" style="margin:0;border-color:var(--chg)">' + det + "</div></div></div>";
-    h += '<div class="card"><h3>' + t.e.p1Hex(c.der.length) + '</h3><div class="hexd">' + hx + "</div></div>";
-    h += '<div class="card"><h3>' + t.e.p1Asn + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p1AsnNote + '</p><div class="hexd asn">' +
-      ASN1.map(a => a[1] && a[1] === nm ? '<span class="h">' + esc(a[0]) + "</span>" : esc(a[0])).join("\n") + "</div></div>";
-  } else if (k === 2) {
-    const n = app.enc.len, B = encLen(n), X = encLonger(n);
-    const ex = [[8, t.e.ex2[0]], [100, t.e.ex2[1]], [212, t.e.ex2[2]], [289, t.e.ex2[3]], [896, t.e.ex2[4]], [70000, t.e.ex2[5]]];
-    h += '<div class="card"><h3>' + t.e.p2T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p2Note + "</p>" +
-      '<div class="btns" style="margin-top:0"><span class="inlin">' + t.e.p2In + ' <input type="number" min="0" max="16777215" data-field="enclen" value="' + n + '" style="width:110px"></span>' +
-      ex.map(e => '<button data-action="enc" data-k="lenof" data-v="' + e[0] + '" aria-pressed="' + (n === e[0]) + '">' + e[1] + "</button>").join("") + "</div>" +
-      '<div id="enclen">' + len2HTML(n) + "</div></div>";
-    h += '<div class="card"><h3>' + t.e.p2RuleT + '</h3><ul class="ul"><li>' + t.e.p2Rule[0] + "</li><li>" + t.e.p2Rule[1] + "</li><li>" + t.e.p2Rule[2] + "</li></ul></div>";
+    h += '<div class="card"><h3>' + t.e.p2Hex(d.length) + '</h3><div class="hexd">' + hx + "</div></div>";
   } else if (k === 3) {
-    const m = app.enc.mode;
-    h += '<div class="card"><div class="cardhead"><h3>' + t.e.p3T + '</h3></div><p class="note" style="margin:-4px 0 8px">' + t.e.p3Note + '</p><div class="tabs">' +
-      ["der", "outer", "tbs"].map((x, i) => '<button data-action="enc" data-k="mode" data-v="' + x + '" aria-pressed="' + (m === x) + '">' + t.e.p3Modes[i] + "</button>").join("") + "</div>" +
-      '<div id="enc3" style="margin-top:12px">…</div></div>';
-  } else if (k === 4) {
-    h += '<div class="card"><h3>' + t.e.p4T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p4Note + "</p>" +
-      '<div class="btns" style="margin-top:0"><span class="inlin">' + t.e.p4In + ' <input type="text" data-field="encb64" value="' + esc(app.enc.hex) + '" style="width:220px"></span>' +
-      t.e.p4Ex.map((e, i) => '<button data-action="enc" data-k="b64ex" data-v="' + i + '">' + e + "</button>").join("") + "</div>" +
-      '<div id="encb64">' + b64HTML(app.enc.hex) + "</div></div>";
-    h += '<div class="why" style="margin:0 0 14px">' + t.e.p4Not + "</div>";
+    const G = Math.ceil(d.length / 3), g = Math.max(0, Math.min(G - 1, app.enc.grp));
+    let hx = "";
+    for (let i = 0; i < G; i++) {
+      if (i % 8 === 0) hx += (i ? "\n" : "") + '<span class="off">' + (3 * i).toString(16).padStart(4, "0") + "  </span>";
+      hx += '<span class="eb' + (i === g ? " hh" : "") + '" data-action="enc" data-k="grp" data-v="' + i + '">' + hexU(d.subarray(3 * i, 3 * i + 3), " ") + "</span>" + (i % 8 === 7 ? "" : "  ");
+    }
+    h += '<div class="card"><h3>' + t.e.p3T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p3Note(encNonText(d), d.length) + "</p>" +
+      '<div class="hexd">' + hx + "</div>" + b64HTML(d.subarray(3 * g, 3 * g + 3)) + "</div>";
+    h += '<div class="why" style="margin:0 0 14px">' + t.e.p3Not + "</div>";
   } else {
-    const key = app.enc.pem === "key", der = key ? c.spki : c.der, label = key ? "PUBLIC KEY" : "CERTIFICATE", txt = pemText(der, label), b = b64e(der);
-    const lines = txt.split("\n").slice(0, -1);
+    const lines = pemText(d, "CERTIFICATE").split("\n").slice(0, -1);
     // the BEGIN and END lines: the label (the word after BEGIN or END) is marked
     const body = lines.map((ln, i) => i === 0 || i === lines.length - 1 ? ln.replace(/^(-----(?:BEGIN|END) )(.*)(-----)$/, (m, p, l, q) => esc(p) + '<span class="hh">' + esc(l) + "</span>" + esc(q)) : esc(ln)).join("\n");
-    h += '<div class="card"><div class="cardhead"><h3>' + t.e.p5T + '</h3><span class="tabs">' + ["cert", "key"].map((x, i) => '<button data-action="enc" data-k="pem" data-v="' + x + '" aria-pressed="' + (app.enc.pem === x) + '">' + t.e.p5Modes[i] + "</button>").join("") + "</span></div>" +
-      '<p class="note" style="margin:-4px 0 8px">' + t.e.p5Note + '</p><div class="hexd pem">' + body + "</div>" +
-      '<ul class="ul"><li>' + t.e.p5Label(label) + "</li><li>" + t.e.p5Lines(b.length, Math.ceil(b.length / 64)) + "</li><li>" + t.e.p5Der(der.length) + "</li>" + (key ? "<li>" + t.e.p5Key(der.length) + "</li>" : "") + "</ul></div>";
-    if (!key) h += '<div class="card"><h3>' + t.e.p5FpT + '</h3><table class="ctab"><tr><td class="t">' + t.e.p5FpDer + '</td><td class="mono" id="encfp0">…</td></tr><tr><td class="t">' + t.e.p5FpTxt +
-      '</td><td class="mono" id="encfp1">…</td></tr></table><p class="note" style="margin:8px 0 0">' + t.e.p5FpNote + "</p></div>";
+    h += '<div class="card"><h3>' + t.e.p4T + '</h3><p class="note" style="margin:-4px 0 8px">' + t.e.p4Note + '</p><div class="hexd pem">' + body + "</div></div>";
+    h += '<div class="card"><h3>' + t.e.p4FpT + '</h3><table class="ctab"><tr><td class="t">' + t.e.p4FpDer + '</td><td class="mono" id="encfp0">…</td></tr><tr><td class="t">' + t.e.p4FpTxt +
+      '</td><td class="mono" id="encfp1">…</td></tr></table><p class="note" style="margin:8px 0 0">' + t.e.p4FpNote + "</p></div>";
   }
   return h;
 }
-function len2HTML(n) {
-  const t = L(), B = encLen(n), X = encLonger(n);
-  return '<div style="margin-top:12px">' + lenBitsHTML(B) + "</div>" +
-    '<p style="margin:10px 0 0">' + (B.length === 1 ? t.e.p2Short(n) : t.e.p2Long(B.length - 1, hexU(new Uint8Array(B.slice(1)), " "), n)) + "</p>" +
-    '<p class="note" style="margin:6px 0 0">' + t.e.p2Not(hexU(new Uint8Array(X), " "), hexU(new Uint8Array(B), " ")) + "</p>";
-}
-function b64HTML(hx) {
-  const t = L(), clean = hx.replace(/[^0-9a-fA-F]/g, "");
-  if (!clean.length || clean.length % 2 || clean.length > 24) return '<p class="badline" style="margin:10px 0 0">' + t.e.p4Bad + "</p>";
-  const u = fromHex(clean), n = u.length, G = Math.ceil(n / 3), bits = [];
+// one group of up to 3 bytes: its bits, four 6-bit numbers, four characters; a short group gets zero bits (grey) and =
+function b64HTML(u) {
+  const t = L(), n = u.length, bits = [];
   u.forEach(b => b.toString(2).padStart(8, "0").split("").forEach(x => bits.push(x)));
-  const chars = Math.ceil(n * 8 / 6), pad = G * 4 - chars, enc = b64e(u);
+  const chars = Math.ceil(n * 8 / 6), enc = b64e(u);
   let r1 = "", r2 = "", r3 = "", r4 = "";
-  for (let i = 0; i < G * 3; i++) r1 += i < n ? '<td colspan="8" class="by">' + hexU(u.subarray(i, i + 1)) + "</td>" : '<td colspan="8" class="miss">–</td>';
-  for (let i = 0; i < G * 24; i++) r2 += i < n * 8 ? "<td>" + bits[i] + "</td>" : i < chars * 6 ? '<td class="z">0</td>' : '<td class="miss"></td>';
-  for (let j = 0; j < G * 4; j++) {
+  for (let i = 0; i < 3; i++) r1 += i < n ? '<td colspan="8" class="by">' + hexU(u.subarray(i, i + 1)) + "</td>" : '<td colspan="8" class="miss">–</td>';
+  for (let i = 0; i < 24; i++) r2 += i < n * 8 ? "<td>" + bits[i] + "</td>" : i < chars * 6 ? '<td class="z">0</td>' : '<td class="miss"></td>';
+  for (let j = 0; j < 4; j++) {
     if (j < chars) { const v = parseInt(bits.slice(6 * j, 6 * j + 6).concat(["0", "0", "0", "0", "0", "0"]).slice(0, 6).join(""), 2); r3 += '<td colspan="6">' + v + "</td>"; r4 += '<td colspan="6" class="ch">' + B64A[v] + "</td>"; }
     else { r3 += '<td colspan="6" class="miss">–</td>'; r4 += '<td colspan="6" class="ch eq">=</td>'; }
   }
   const used = new Set(enc.replace(/=/g, "").split(""));
-  const tab = '<div class="b64a">' + B64A.split("").map((ch, i) => '<span class="' + (used.has(ch) ? "on" : "") + '"><small>' + i + "</small>" + ch + "</span>").join("") + "</div>";
-  return '<div class="schwrap" style="margin-top:12px"><table class="b64t"><tr><th>' + t.e.p4Rows[0] + "</th>" + r1 + "</tr><tr><th>" + t.e.p4Rows[1] + "</th>" + r2 + "</tr><tr><th>" + t.e.p4Rows[2] + "</th>" + r3 +
-    "</tr><tr><th>" + t.e.p4Rows[3] + "</th>" + r4 + "</tr></table></div>" +
-    '<p style="margin:10px 0 0"><b class="mono">' + enc + "</b> · " + t.e.p4Pad(n, enc.length, pad) + "</p>" +
-    '<h3 style="margin:14px 0 6px;font-size:14px">' + t.e.p4Tab + "</h3>" + tab;
+  return '<div class="schwrap" style="margin-top:12px"><table class="b64t"><tr><th>' + t.e.p3Rows[0] + "</th>" + r1 + "</tr><tr><th>" + t.e.p3Rows[1] + "</th>" + r2 + "</tr><tr><th>" + t.e.p3Rows[2] + "</th>" + r3 +
+    "</tr><tr><th>" + t.e.p3Rows[3] + "</th>" + r4 + "</tr></table></div>" +
+    '<p style="margin:10px 0 0"><b class="mono">' + hexU(u, " ") + " → " + enc + "</b>" + (n < 3 ? " · " + t.e.p3Pad(n) : "") + "</p>" +
+    '<div class="b64a">' + B64A.split("").map((ch, i) => '<span class="' + (used.has(ch) ? "on" : "") + '"><small>' + i + "</small>" + ch + "</span>").join("") + "</div>";
 }
 function update9() {
-  const t = L(), c = encCert();
-  if (app.enc.k === 3) {
-    later("enc3", (async () => {
-      const u = encRewrite(c, app.enc.mode), mi = ["der", "outer", "tbs"].indexOf(app.enc.mode);
-      let first = "";
-      const mark = { der: [], outer: [1, 2, 3, 4], tbs: [3, 5, 6, 7] }[app.enc.mode];   // the length bytes that were written again
-      for (let i = 0; i < 10; i++) { const d = mark.includes(i); first += (d ? '<span class="d">' : "") + hexU(u.subarray(i, i + 1)) + (d ? "</span>" : "") + " "; }
-      const c2 = parseCert(u, "enc");
-      const same = c2.serial === c.serial && nameStr(c2.subject) === nameStr(c.subject) && nameStr(c2.issuer) === nameStr(c.issuer) && c2.nb === c.nb && hex(c2.pubKey) === hex(c.pubKey);
-      const h0 = await sha256(c.der), h1 = await sha256(u);
-      let fp = "", diff = 0;
-      for (let i = 0; i < 32; i++) { const d = h0[i] !== h1[i]; if (d) diff++; fp += (i ? ":" : "") + (d ? '<span class="d">' : "") + hexU(h1.subarray(i, i + 1)) + (d ? "</span>" : ""); }
-      const ok = await verifySig(TRUSTY6_SPKI, c2.sigAlg, c2.tbsBytes, c2.sig);
-      return '<table class="ctab"><tr><td class="t">' + t.e.p3First + '</td><td class="fprow">' + first + "…</td></tr>" +
-        '<tr><td class="t">' + t.e.p3Len + '</td><td class="mono">' + u.length + " " + t.bytesW + "</td></tr>" +
-        '<tr><td class="t">' + t.e.p3Fields + "</td><td>" + mk(same) + " " + (same ? t.e.p3Same : "?") + "</td></tr>" +
-        '<tr><td class="t">' + t.e.p3Fp + '</td><td class="fprow">' + fp + (diff ? '<div class="note">' + t.flipDiff(diff) + "</div>" : "") + "</td></tr>" +
-        '<tr><td class="t">' + t.e.p3Sig + "</td><td>" + mk(ok) + " " + (ok ? t.flipSigOk : t.flipSigBad) + "</td></tr></table>" +
-        '<div class="why">' + t.e.p3Why[mi] + "</div>";
-    })());
-  }
-  if (app.enc.k === 5 && app.enc.pem !== "key") {
+  const c = encCert();
+  if (app.enc.k === 4) {
     later("encfp0", sha256(c.der).then(fpStr));
     later("encfp1", sha256(new TextEncoder().encode(pemText(c.der, "CERTIFICATE"))).then(h => hex(h)));
   }
@@ -2729,10 +2650,7 @@ function encAction(d) {
   if (d.k === "part") E.k = Math.max(1, Math.min(ENC_N, +d.v));
   else if (d.k === "sel") E.sel = +d.v;
   else if (d.k === "byte") { const NS = encNodes(encCert().root), nd = deepest(encCert().root, +d.v); E.sel = NS.findIndex(x => x.nd === nd); }
-  else if (d.k === "lenof") { E.len = +d.v; E.k = 2; }
-  else if (d.k === "mode") E.mode = d.v;
-  else if (d.k === "b64ex") { const u = encCert().der; E.hex = [hexU(u.subarray(0, 3), " "), hexU(u.subarray(u.length - 2), " "), "30", "00 0A FF", hexU(u.subarray(0, 12), " ")][+d.v]; }
-  else if (d.k === "pem") E.pem = d.v;
+  else if (d.k === "grp") E.grp = +d.v;
   render();
 }
 
@@ -2906,8 +2824,6 @@ view.addEventListener("input", e => {
   else if (f === "host") { app.host4 = v; update3(); }
   else if (f === "date") { app.date4 = v; update3(); }
   else if (f === "rev") { app.rev4 = e.target.checked; update3(); }
-  else if (f === "enclen") { app.enc.len = Math.max(0, Math.min(16777215, Math.floor(+v) || 0)); const el = document.getElementById("enclen"); if (el) el.innerHTML = len2HTML(app.enc.len); }
-  else if (f === "encb64") { app.enc.hex = v; const el = document.getElementById("encb64"); if (el) el.innerHTML = b64HTML(v); }
   else if (f === "tl5") { app.tl5 = +v; const el = document.getElementById("r5tl"); if (el) el.innerHTML = tl5HTML(); }
 });
 document.getElementById("steps").addEventListener("click", e => {

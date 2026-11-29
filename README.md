@@ -25,7 +25,7 @@ Interactive pages that show how cryptographic algorithms work, from the outside 
 - **Certificates and PKI** (`pki/`): inside a certificate (X.509 fields, DER bytes, fingerprint), chain of trust, validation checks,
   revocation (CRL, OCSP, stapling), certificates in TLS 1.3 and mTLS, pinning,
   Certificate Transparency (a Merkle tree, inclusion and consistency proofs), getting a certificate by ACME,
-  encoding (DER boxes and the length byte, one way only, Base64 bit by bit, PEM).
+  encoding (fields to bytes, DER bytes: type, length, value, Base64 bit by bit, PEM and the fingerprint).
 
 ## Coming soon
 
